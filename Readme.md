@@ -23,3 +23,7 @@ set GROQ_API_KEY="your_api_key_here"
 # Execute this code
 python main.py --text-file "./tests/test-case-2/github actions sample input.txt" --schema-file "./tests/test-case-2/github_actions_schema.json"
 ```
+
+## Additional Improvements
+-   **File Type Handling:**
+-   **Schema Indexing:** Implement a more efficient schema indexing system to reduce the time complexity of schema lookups.

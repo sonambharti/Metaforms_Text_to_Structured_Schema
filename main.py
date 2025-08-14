@@ -14,9 +14,16 @@ from langchain_groq import ChatGroq
 from langchain.prompts import ChatPromptTemplate
 # from langchain_community.embeddings import SentenceTransformerEmbeddings
 from langchain_huggingface import HuggingFaceEmbeddings # CORRECTED IMPORT
+from dotenv import load_dotenv
+
+load_dotenv()
+
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+
+print(GROQ_API_KEY)
 
 # --- CONFIGURATION ---
-os.environ["GROQ_API_KEY"] = "" # Your_GROQ_API_KEY
+os.environ["GROQ_API_KEY"] = GROQ_API_KEY
 # Initialize the LLM from Groq. Llama3 70b is powerful and free on Groq.
 llm = ChatGroq(model_name="llama3-70b-8192", temperature=0)
 
@@ -94,33 +101,6 @@ def create_or_load_vector_store(schema_chunks: List[Dict[str, Any]], store_path:
     return vector_store
 
 # --- STAGE 2: ITERATIVE EXTRACTION ---
-
-def postprocess_extracted_value(key, extracted_value, schema_dict):
-    """
-    Ensures that for primitive keys, only the value is extracted, not the whole object.
-    """
-    expected_type = schema_dict["properties"][key].get("type")
-    # Handle array of types (e.g., ["string", "null"])
-    if isinstance(expected_type, list):
-        if "string" in expected_type:
-            expected_type = "string"
-        elif "number" in expected_type:
-            expected_type = "number"
-        elif "boolean" in expected_type:
-            expected_type = "boolean"
-        elif "object" in expected_type:
-            expected_type = "object"
-        elif "array" in expected_type:
-            expected_type = "array"
-    if expected_type in ["string", "number", "boolean"] and isinstance(extracted_value, dict):
-        # If the LLM returned an object, but we want a primitive, extract the value
-        if key in extracted_value:
-            return extracted_value[key]
-        # Or, try to get the first primitive value
-        for v in extracted_value.values():
-            if isinstance(v, (str, int, float, bool)):
-                return v
-    return extracted_value
 
 def get_top_level_keys(text_content: str, schema: Dict[str, Any]) -> List[str]:
     """
@@ -229,8 +209,7 @@ def main(text_file, schema_file):
         if key in schema_dict.get("properties", {}):
             extracted_value = extract_json_for_key(text_content, key, retriever)
             if extracted_value is not None:
-                processed_value = postprocess_extracted_value(key, extracted_value, schema_dict)
-                final_json[key] = processed_value
+                final_json[key] = extracted_value
         else:
             print(f"Warning: LLM returned key '{key}' which is not in the schema's top-level properties. Skipping.")
 
@@ -246,29 +225,6 @@ def main(text_file, schema_file):
     
     print("\n--- GENERATED JSON OUTPUT ---")
     print(json.dumps(final_json, indent=2))
-    # --- This block replaces the original print statement ---
-
-    # 1. Define the output directory
-    output_dir = "output"
-
-    # 2. Create the directory if it doesn't exist
-    os.makedirs(output_dir, exist_ok=True)
-
-    # 3. Get the current time and format it for the filename
-    # Format: YYYY-MM-DD_HH-MM-SS
-    from datetime import datetime
-    timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    file_name = f"output_{timestamp}.json"
-
-    # 4. Construct the full file path
-    file_path = os.path.join(output_dir, file_name)
-
-    # 5. Write the JSON data to the new file
-    with open(file_path, 'w') as f:
-        json.dump(final_json, f, indent=2)
-
-    # 6. Print a final confirmation message to the console
-    print(f"\n✅ Successfully saved output to: {file_path}")
 
 
 if __name__ == '__main__':

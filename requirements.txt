@@ -1,8 +1,10 @@
+python-dotenv
 groq
+chromadb
 langchain
 langchain-groq
 langchain-community
-chromadb
 sentence-transformers
+langchain-huggingface
 jsonschema
 click
